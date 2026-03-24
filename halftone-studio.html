@@ -1,0 +1,2810 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Halftone Studio — 半调与印刷风格效果</title>
+  <style>
+    :root {
+      --bg-deep: #0a0a0f;
+      --surface: #111118;
+      --panel: #16161f;
+      --primary: #6366f1;
+      --text: #d4d4e0;
+      --text-muted: #5a5a72;
+      --border: rgba(255, 255, 255, 0.07);
+      --top-h: 48px;
+      --bottom-h: auto;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top bar */
+    .topbar {
+      flex: 0 0 var(--top-h);
+      height: var(--top-h);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #6366f1 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .logo svg {
+      width: 22px;
+      height: 22px;
+      opacity: 0.95;
+    }
+
+    .titles h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .titles p {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .btn-reset {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .btn-reset:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.12);
+      background: #1c1c26;
+    }
+
+    /* Main */
+    .main {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(ellipse 70% 55% at 50% 48%, rgba(79, 70, 229, 0.14) 0%, transparent 55%),
+        var(--bg-deep);
+    }
+
+    .main-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* Drop zone */
+    .dropzone {
+      width: min(520px, 92vw);
+      min-height: 280px;
+      border: 2px dashed rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag-over {
+      border-color: rgba(99, 102, 241, 0.55);
+      background: #1a1a24;
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.15), 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .dropzone.hidden {
+      display: none;
+    }
+
+    .dropzone .icon-upload {
+      width: 48px;
+      height: 48px;
+      color: var(--text-muted);
+      transition: color 0.2s;
+    }
+
+    .dropzone:hover .icon-upload,
+    .dropzone.drag-over .icon-upload {
+      color: var(--primary);
+    }
+
+    .dropzone .line-zh {
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .dropzone .line-en {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .dropzone .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Preview wrap */
+    .preview-wrap {
+      display: none;
+      max-width: 100%;
+      max-height: 100%;
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .preview-wrap.visible {
+      display: block;
+    }
+
+    .preview-wrap canvas {
+      display: block;
+      vertical-align: top;
+      max-width: 100%;
+      max-height: calc(100vh - 200px);
+      width: auto;
+      height: auto;
+    }
+
+    /* Processing overlay */
+    .processing {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 15, 0.72);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 20;
+      border-radius: inherit;
+    }
+
+    .processing.active {
+      display: flex;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(255, 255, 255, 0.1);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .processing p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* Full-window drop overlay */
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(99, 102, 241, 0.22);
+      border: 3px dashed rgba(167, 139, 250, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .drag-overlay.active {
+      display: flex;
+    }
+
+    .drag-overlay p {
+      font-size: 18px;
+      font-weight: 500;
+      color: #e8e8f5;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Bottom bar */
+    .bottombar {
+      flex: 0 0 auto;
+      min-height: 52px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 16px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .bottombar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .bottombar.visible {
+      display: flex;
+    }
+
+    .mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mode-bar .mode-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-right: 4px;
+    }
+
+    .mode-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      color: var(--text);
+      border-color: rgba(99, 102, 241, 0.3);
+    }
+
+    .mode-btn.active {
+      color: var(--primary);
+      border-color: rgba(99, 102, 241, 0.5);
+      background: rgba(99, 102, 241, 0.1);
+    }
+
+    .mode-btn.compact {
+      padding: 0 8px;
+      font-size: 10px;
+    }
+
+    .halftone-only {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .halftone-only.hidden,
+    .effect-panel.hidden {
+      display: none !important;
+    }
+
+    .effect-panel {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .post-fx {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-left: 8px;
+      margin-left: 4px;
+      border-left: 1px solid var(--border);
+    }
+
+    .post-fx.hidden {
+      display: none !important;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .style-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+
+    .style-btn:hover {
+      color: var(--text);
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+
+    .style-btn.active {
+      color: var(--primary);
+      border-color: rgba(99, 102, 241, 0.55);
+      background: rgba(99, 102, 241, 0.12);
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 4px 14px rgba(99, 102, 241, 0.2);
+    }
+
+    .style-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .style-btn[data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--text);
+      background: #1e1e2a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      z-index: 50;
+    }
+
+    .style-btn:hover::after {
+      opacity: 1;
+    }
+
+    .sliders {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-left: 8px;
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .field input[type="range"] {
+      width: 88px;
+      accent-color: var(--primary);
+    }
+
+    .field input[type="range"].range-wide {
+      width: 110px;
+    }
+
+    .field .val {
+      font-size: 11px;
+      color: var(--text-muted);
+      min-width: 22px;
+    }
+
+    .color-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 4px;
+    }
+
+    .color-wrap input[type="color"] {
+      width: 34px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      background: var(--panel);
+    }
+
+    .btn-toggle {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-toggle:hover {
+      color: var(--text);
+    }
+
+    .btn-toggle.active {
+      color: var(--primary);
+      border-color: rgba(99, 102, 241, 0.45);
+      background: rgba(99, 102, 241, 0.1);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-export {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s, transform 0.1s;
+    }
+
+    .btn-export:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-export:active {
+      transform: scale(0.98);
+    }
+
+    .btn-export:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-export-secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-export-secondary:hover {
+      filter: brightness(1.06);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    #file-input {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="6" cy="6" r="2" fill="white" opacity="0.95"/>
+            <circle cx="12" cy="6" r="2" fill="white" opacity="0.75"/>
+            <circle cx="18" cy="6" r="2" fill="white" opacity="0.55"/>
+            <circle cx="6" cy="12" r="2" fill="white" opacity="0.85"/>
+            <circle cx="12" cy="12" r="2" fill="white" opacity="0.65"/>
+            <circle cx="18" cy="12" r="2" fill="white" opacity="0.45"/>
+            <circle cx="6" cy="18" r="2" fill="white" opacity="0.7"/>
+            <circle cx="12" cy="18" r="2" fill="white" opacity="0.5"/>
+            <circle cx="18" cy="18" r="2" fill="white" opacity="0.35"/>
+          </svg>
+        </div>
+        <div class="titles">
+          <h1>Halftone Studio</h1>
+          <p>半调 · 复古 · Riso · ASCII · 故障 · X光 · 刺绣 · Dream</p>
+        </div>
+      </div>
+      <button type="button" class="btn-reset" id="btn-reset">重置 Reset</button>
+    </header>
+
+    <main class="main">
+      <div class="main-inner" id="main-inner">
+        <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp,image/*" />
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="上传图片">
+          <svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 16V4m0 0l4 4m-4-4L8 8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3 15v4a2 2 0 002 2h14a2 2 0 002-2v-4" stroke-linecap="round"/>
+          </svg>
+          <div class="line-zh">拖放图片到此处，或点击选择</div>
+          <div class="line-en">Drop an image here, or click to browse</div>
+          <div class="hint">支持 JPG / PNG / WebP</div>
+        </div>
+
+        <div class="preview-wrap" id="preview-wrap">
+          <canvas id="preview-canvas"></canvas>
+          <div class="processing" id="processing">
+            <div class="spinner"></div>
+            <p>处理中 Processing…</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div class="drag-overlay" id="drag-overlay" aria-hidden="true">
+      <p>释放以加载图片 Drop to Load</p>
+    </div>
+
+    <footer class="bottombar" id="bottombar">
+      <div class="bottombar-row">
+        <div class="mode-bar">
+          <span class="mode-label">模式 Mode</span>
+          <button type="button" class="mode-btn active" data-mode="halftone" data-tip="半调网点">半调 Halftone</button>
+          <button type="button" class="mode-btn" data-mode="grain" data-tip="胶片颗粒">颗粒 Grain</button>
+          <button type="button" class="mode-btn" data-mode="vintage" data-tip="复古褪色">复古 Vintage</button>
+          <button type="button" class="mode-btn" data-mode="riso" data-tip="孔版叠印">Riso</button>
+          <button type="button" class="mode-btn compact" data-mode="ascii" data-tip="字符画">ASCII</button>
+          <button type="button" class="mode-btn compact" data-mode="glitch" data-tip="故障风">故障 Glitch</button>
+          <button type="button" class="mode-btn compact" data-mode="xray" data-tip="X光负片">X光 X-Ray</button>
+          <button type="button" class="mode-btn compact" data-mode="embroidery" data-tip="刺绣">刺绣 Emb.</button>
+          <button type="button" class="mode-btn compact" data-mode="dreamcore" data-tip="Dream Core">Dream Core</button>
+          <button type="button" class="mode-btn compact" data-mode="worn" data-tip="做舊磨損">做舊</button>
+          <button type="button" class="mode-btn compact" data-mode="pixel" data-tip="像素化">像素</button>
+          <button type="button" class="mode-btn compact" data-mode="woodcut" data-tip="版畫雕刻">版畫</button>
+        </div>
+      </div>
+      <div class="bottombar-row">
+        <div class="toolbar-left">
+          <div id="halftone-block" class="halftone-only">
+            <button type="button" class="style-btn active" data-style="classic" data-tooltip="经典 Classic" title="经典 Classic" aria-label="经典 Classic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/></svg>
+            </button>
+            <button type="button" class="style-btn" data-style="pop" data-tooltip="波普 Pop" title="波普 Pop" aria-label="波普 Pop">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="10" r="3"/><circle cx="16" cy="10" r="3"/><circle cx="12" cy="16" r="2.5"/></svg>
+            </button>
+            <button type="button" class="style-btn" data-style="pixel" data-tooltip="像素 Pixel" title="像素 Pixel" aria-label="像素 Pixel">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="6" height="6" rx="1"/><rect x="13" y="5" width="6" height="6" rx="1"/><rect x="5" y="13" width="6" height="6" rx="1"/><rect x="13" y="13" width="6" height="6" rx="1"/></svg>
+            </button>
+            <button type="button" class="style-btn" data-style="lines" data-tooltip="线条 Lines" title="线条 Lines" aria-label="线条 Lines">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <button type="button" class="style-btn" data-style="noise" data-tooltip="半调噪点 Halftone noise" title="半调噪点" aria-label="半调噪点">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="8" r="1.2"/><circle cx="14" cy="6" r="1"/><circle cx="18" cy="12" r="1.3"/><circle cx="10" cy="14" r="0.9"/><circle cx="16" cy="18" r="1.1"/><circle cx="8" cy="18" r="0.8"/></svg>
+            </button>
+            <div class="sliders">
+              <div class="field">
+                <label for="density">密度</label>
+                <input type="range" id="density" min="3" max="24" value="8" />
+                <span class="val" id="density-val">8</span>
+              </div>
+              <div class="field">
+                <label for="contrast">对比</label>
+                <input type="range" id="contrast" min="30" max="170" step="5" value="100" />
+                <span class="val" id="contrast-val">100</span>
+              </div>
+            </div>
+            <div class="color-wrap" title="网点墨色">
+              <label for="color" style="font-size:10px;color:var(--text-muted);">墨色</label>
+              <input type="color" id="color" value="#000000" title="网点颜色" />
+            </div>
+            <div class="color-wrap" title="透明区棋盘底色">
+              <label for="halftone-bg" style="font-size:10px;color:var(--text-muted);">底板</label>
+              <input type="color" id="halftone-bg" value="#1e1e26" title="棋盘底板" />
+            </div>
+            <button type="button" class="btn-toggle" id="btn-invert" aria-pressed="false">反相 Invert</button>
+          </div>
+
+          <div id="grain-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="grain-main">颗粒强度</label>
+              <input type="range" class="range-wide" id="grain-main" min="0" max="100" value="45" />
+              <span class="val" id="grain-main-val">45</span>
+            </div>
+            <div class="color-wrap" title="整体色调叠加">
+              <label for="grain-tint" style="font-size:10px;color:var(--text-muted);">色调</label>
+              <input type="color" id="grain-tint" value="#c4a882" />
+            </div>
+          </div>
+
+          <div id="vintage-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="vintage-str">复古强度</label>
+              <input type="range" class="range-wide" id="vintage-str" min="0" max="100" value="65" />
+              <span class="val" id="vintage-str-val">65</span>
+            </div>
+            <div class="field">
+              <label for="vintage-warm">暖调</label>
+              <input type="range" class="range-wide" id="vintage-warm" min="0" max="100" value="55" />
+              <span class="val" id="vintage-warm-val">55</span>
+            </div>
+            <div class="field">
+              <label for="vintage-vignette">暗角</label>
+              <input type="range" class="range-wide" id="vintage-vignette" min="0" max="100" value="40" />
+              <span class="val" id="vintage-vignette-val">40</span>
+            </div>
+            <div class="color-wrap" title="怀旧主色调">
+              <label for="vintage-tint" style="font-size:10px;color:var(--text-muted);">色偏</label>
+              <input type="color" id="vintage-tint" value="#c9a066" />
+            </div>
+          </div>
+
+          <div id="riso-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="riso-density">网点密度</label>
+              <input type="range" id="riso-density" min="4" max="18" value="9" />
+              <span class="val" id="riso-density-val">9</span>
+            </div>
+            <div class="field">
+              <label for="riso-misalign">错位</label>
+              <input type="range" id="riso-misalign" min="0" max="100" value="55" />
+              <span class="val" id="riso-misalign-val">55</span>
+            </div>
+            <div class="color-wrap"><label for="riso-paper" style="font-size:10px;color:var(--text-muted);">纸</label><input type="color" id="riso-paper" value="#f4f1ea" /></div>
+            <div class="color-wrap"><label for="riso-ink1" style="font-size:10px;color:var(--text-muted);">墨1</label><input type="color" id="riso-ink1" value="#00acc1" /></div>
+            <div class="color-wrap"><label for="riso-ink2" style="font-size:10px;color:var(--text-muted);">墨2</label><input type="color" id="riso-ink2" value="#e91e8c" /></div>
+            <div class="color-wrap"><label for="riso-ink3" style="font-size:10px;color:var(--text-muted);">墨3</label><input type="color" id="riso-ink3" value="#ffb703" /></div>
+          </div>
+
+          <div id="ascii-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="ascii-cell" title="愈小愈細、愈像原圖">字号</label>
+              <input type="range" id="ascii-cell" min="4" max="14" value="5" />
+              <span class="val" id="ascii-cell-val">5</span>
+            </div>
+            <div class="field">
+              <label for="ascii-brightness" title="整体提亮">亮度</label>
+              <input type="range" class="range-wide" id="ascii-brightness" min="0" max="100" value="50" />
+              <span class="val" id="ascii-brightness-val">50</span>
+            </div>
+            <div class="field">
+              <label for="ascii-contrast" title="阶调对比">对比</label>
+              <input type="range" class="range-wide" id="ascii-contrast" min="35" max="165" step="5" value="92" />
+              <span class="val" id="ascii-contrast-val">92</span>
+            </div>
+            <div class="field">
+              <label for="ascii-edge" title="依鄰格反差強化輪廓，便於辨識">輪廓</label>
+              <input type="range" class="range-wide" id="ascii-edge" min="0" max="100" value="48" />
+              <span class="val" id="ascii-edge-val">48</span>
+            </div>
+            <div class="field">
+              <label for="ascii-dither" title="誤差擴散，保留灰階過渡與細節">擴散</label>
+              <input type="range" class="range-wide" id="ascii-dither" min="0" max="100" value="82" />
+              <span class="val" id="ascii-dither-val">82</span>
+            </div>
+            <div class="field">
+              <label for="ascii-range-lo" title="低於此階調→最密字元；與「範圍亮端」之間線性對應全套字元">範圍暗端</label>
+              <input type="range" class="range-wide" id="ascii-range-lo" min="0" max="100" value="0" />
+              <span class="val" id="ascii-range-lo-val">0</span>
+            </div>
+            <div class="field">
+              <label for="ascii-range-hi" title="高於此階調→最疏字元；兩端之間展開完整字符表">範圍亮端</label>
+              <input type="range" class="range-wide" id="ascii-range-hi" min="0" max="100" value="100" />
+              <span class="val" id="ascii-range-hi-val">100</span>
+            </div>
+            <div class="color-wrap" title="背景 Background">
+              <label for="ascii-bg" style="font-size:10px;color:var(--text-muted);">背景</label>
+              <input type="color" id="ascii-bg" value="#1a1f28" />
+            </div>
+            <div class="color-wrap" title="字符颜色（亮部偏此色）Char color">
+              <label for="ascii-fg" style="font-size:10px;color:var(--text-muted);">字色</label>
+              <input type="color" id="ascii-fg" value="#7dd3c0" />
+            </div>
+          </div>
+
+          <div id="glitch-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="glitch-int">故障强度</label>
+              <input type="range" class="range-wide" id="glitch-int" min="0" max="100" value="55" />
+              <span class="val" id="glitch-int-val">55</span>
+            </div>
+            <div class="color-wrap"><label for="glitch-accent" style="font-size:10px;color:var(--text-muted);">色块</label><input type="color" id="glitch-accent" value="#ff2d6a" /></div>
+            <div class="color-wrap"><label for="glitch-scan" style="font-size:10px;color:var(--text-muted);">掃描</label><input type="color" id="glitch-scan" value="#000000" /></div>
+          </div>
+
+          <div id="xray-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="xray-contrast">反差</label>
+              <input type="range" class="range-wide" id="xray-contrast" min="25" max="130" value="72" />
+              <span class="val" id="xray-contrast-val">72</span>
+            </div>
+            <div class="color-wrap"><label for="xray-mid" style="font-size:10px;color:var(--text-muted);">中间调</label><input type="color" id="xray-mid" value="#6ec4d8" /></div>
+            <div class="color-wrap"><label for="xray-bright" style="font-size:10px;color:var(--text-muted);">高光</label><input type="color" id="xray-bright" value="#d8f8ff" /></div>
+          </div>
+
+          <div id="embroidery-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="emb-cell">针脚</label>
+              <input type="range" id="emb-cell" min="5" max="16" value="9" />
+              <span class="val" id="emb-cell-val">9</span>
+            </div>
+            <div class="field">
+              <label for="emb-detail" title="每格十字密度">細節</label>
+              <input type="range" id="emb-detail" min="1" max="3" value="2" />
+              <span class="val" id="emb-detail-val">2</span>
+            </div>
+            <div class="color-wrap"><label for="emb-fabric" style="font-size:10px;color:var(--text-muted);">布</label><input type="color" id="emb-fabric" value="#d8cbb8" /></div>
+            <div class="color-wrap"><label for="emb-hi" style="font-size:10px;color:var(--text-muted);">亮線</label><input type="color" id="emb-hi" value="#f5ebe0" /></div>
+            <div class="color-wrap"><label for="emb-lo" style="font-size:10px;color:var(--text-muted);">暗線</label><input type="color" id="emb-lo" value="#4a3528" /></div>
+          </div>
+
+          <div id="dream-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="dream-haze">朦胧</label>
+              <input type="range" class="range-wide" id="dream-haze" min="0" max="100" value="45" />
+              <span class="val" id="dream-haze-val">45</span>
+            </div>
+            <div class="field">
+              <label for="dream-pastel">梦幻</label>
+              <input type="range" class="range-wide" id="dream-pastel" min="0" max="100" value="60" />
+              <span class="val" id="dream-pastel-val">60</span>
+            </div>
+            <div class="color-wrap"><label for="dream-grad-a" style="font-size:10px;color:var(--text-muted);">晕1</label><input type="color" id="dream-grad-a" value="#f0c8f5" /></div>
+            <div class="color-wrap"><label for="dream-grad-b" style="font-size:10px;color:var(--text-muted);">晕2</label><input type="color" id="dream-grad-b" value="#b8e6ff" /></div>
+            <div class="color-wrap"><label for="dream-vig" style="font-size:10px;color:var(--text-muted);">暗晕</label><input type="color" id="dream-vig" value="#a8c0f0" /></div>
+          </div>
+
+          <div id="worn-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="worn-aging" title="紙張泛黃與整體做舊">做舊</label>
+              <input type="range" class="range-wide" id="worn-aging" min="0" max="100" value="52" />
+              <span class="val" id="worn-aging-val">52</span>
+            </div>
+            <div class="field">
+              <label for="worn-grime" title="刮痕、雜點、磨損感">磨損</label>
+              <input type="range" class="range-wide" id="worn-grime" min="0" max="100" value="45" />
+              <span class="val" id="worn-grime-val">45</span>
+            </div>
+            <div class="color-wrap"><label for="worn-paper" style="font-size:10px;color:var(--text-muted);">紙色</label><input type="color" id="worn-paper" value="#e6d9c5" /></div>
+            <div class="color-wrap"><label for="worn-stain" style="font-size:10px;color:var(--text-muted);">汙漬</label><input type="color" id="worn-stain" value="#5c3d2a" /></div>
+            <div class="color-wrap"><label for="worn-edge" style="font-size:10px;color:var(--text-muted);">暗角</label><input type="color" id="worn-edge" value="#2a1f18" /></div>
+          </div>
+
+          <div id="pixel-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="pixel-block">塊大小</label>
+              <input type="range" id="pixel-block" min="3" max="36" value="10" />
+              <span class="val" id="pixel-block-val">10</span>
+            </div>
+            <div class="field">
+              <label for="pixel-grid" title="格線可見度">格線</label>
+              <input type="range" class="range-wide" id="pixel-grid" min="0" max="100" value="28" />
+              <span class="val" id="pixel-grid-val">28</span>
+            </div>
+            <div class="color-wrap"><label for="pixel-hi" style="font-size:10px;color:var(--text-muted);">亮混</label><input type="color" id="pixel-hi" value="#f8f0e4" /></div>
+            <div class="color-wrap"><label for="pixel-lo" style="font-size:10px;color:var(--text-muted);">暗混</label><input type="color" id="pixel-lo" value="#1c1410" /></div>
+            <div class="color-wrap"><label for="pixel-border" style="font-size:10px;color:var(--text-muted);">格線</label><input type="color" id="pixel-border" value="#3d3530" /></div>
+          </div>
+
+          <div id="woodcut-panel" class="effect-panel hidden">
+            <div class="field">
+              <label for="wood-block">塊細度</label>
+              <input type="range" id="wood-block" min="3" max="14" value="5" />
+              <span class="val" id="wood-block-val">5</span>
+            </div>
+            <div class="field">
+              <label for="wood-thresh" title="愈高留白愈多">留白</label>
+              <input type="range" class="range-wide" id="wood-thresh" min="15" max="82" value="38" />
+              <span class="val" id="wood-thresh-val">38</span>
+            </div>
+            <div class="field">
+              <label for="wood-edge" title="輪廓線濃度">刀線</label>
+              <input type="range" class="range-wide" id="wood-edge" min="0" max="100" value="55" />
+              <span class="val" id="wood-edge-val">55</span>
+            </div>
+            <div class="color-wrap"><label for="wood-paper" style="font-size:10px;color:var(--text-muted);">紙</label><input type="color" id="wood-paper" value="#f2ebe3" /></div>
+            <div class="color-wrap"><label for="wood-ink" style="font-size:10px;color:var(--text-muted);">墨</label><input type="color" id="wood-ink" value="#140a08" /></div>
+            <div class="color-wrap"><label for="wood-mid" style="font-size:10px;color:var(--text-muted);">灰層</label><input type="color" id="wood-mid" value="#4a3228" /></div>
+          </div>
+
+          <div id="post-grain-wrap" class="post-fx">
+            <div class="field">
+              <label for="overlay-grain" title="叠加胶片颗粒 Film grain overlay">叠加颗粒</label>
+              <input type="range" id="overlay-grain" min="0" max="100" value="0" />
+              <span class="val" id="overlay-grain-val">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <button type="button" class="btn-export btn-export-secondary" id="btn-export-png" disabled title="所有模式皆可位图导出">导出 PNG</button>
+          <button type="button" class="btn-export" id="btn-export" disabled title="仅半调模式且无叠加颗粒时可导出矢量">导出 SVG</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  const STYLES = {
+    classic: { angle: 45, kind: 'circle', spaceMult: 1 },
+    pop: { angle: 0, kind: 'circle', spaceMult: 1.6 },
+    pixel: { angle: 0, kind: 'square', spaceMult: 1 },
+    lines: { kind: 'line' },
+    noise: { kind: 'noise', spaceMult: 0.7 }
+  };
+
+  const MAX_LONG_EDGE = 900;
+  const DEBOUNCE_MS = 80;
+  const LCG_SEED_INIT = 42;
+  const GRAIN_LCG = 91011;
+  const ASCII_RAMP = ' .\'`^",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$';
+
+  const els = {
+    dropzone: document.getElementById('dropzone'),
+    fileInput: document.getElementById('file-input'),
+    previewWrap: document.getElementById('preview-wrap'),
+    canvas: document.getElementById('preview-canvas'),
+    processing: document.getElementById('processing'),
+    bottombar: document.getElementById('bottombar'),
+    dragOverlay: document.getElementById('drag-overlay'),
+    btnReset: document.getElementById('btn-reset'),
+    btnExport: document.getElementById('btn-export'),
+    btnExportPng: document.getElementById('btn-export-png'),
+    btnInvert: document.getElementById('btn-invert'),
+    density: document.getElementById('density'),
+    contrast: document.getElementById('contrast'),
+    densityVal: document.getElementById('density-val'),
+    contrastVal: document.getElementById('contrast-val'),
+    color: document.getElementById('color'),
+    halftoneBg: document.getElementById('halftone-bg'),
+    halftoneBlock: document.getElementById('halftone-block'),
+    grainPanel: document.getElementById('grain-panel'),
+    vintagePanel: document.getElementById('vintage-panel'),
+    risoPanel: document.getElementById('riso-panel'),
+    postGrainWrap: document.getElementById('post-grain-wrap'),
+    grainMain: document.getElementById('grain-main'),
+    grainMainVal: document.getElementById('grain-main-val'),
+    grainTint: document.getElementById('grain-tint'),
+    vintageStr: document.getElementById('vintage-str'),
+    vintageStrVal: document.getElementById('vintage-str-val'),
+    vintageWarm: document.getElementById('vintage-warm'),
+    vintageWarmVal: document.getElementById('vintage-warm-val'),
+    vintageVignette: document.getElementById('vintage-vignette'),
+    vintageVignetteVal: document.getElementById('vintage-vignette-val'),
+    vintageTint: document.getElementById('vintage-tint'),
+    risoDensity: document.getElementById('riso-density'),
+    risoDensityVal: document.getElementById('riso-density-val'),
+    risoMisalign: document.getElementById('riso-misalign'),
+    risoMisalignVal: document.getElementById('riso-misalign-val'),
+    risoPaper: document.getElementById('riso-paper'),
+    risoInk1: document.getElementById('riso-ink1'),
+    risoInk2: document.getElementById('riso-ink2'),
+    risoInk3: document.getElementById('riso-ink3'),
+    asciiPanel: document.getElementById('ascii-panel'),
+    asciiCell: document.getElementById('ascii-cell'),
+    asciiCellVal: document.getElementById('ascii-cell-val'),
+    asciiBrightness: document.getElementById('ascii-brightness'),
+    asciiBrightnessVal: document.getElementById('ascii-brightness-val'),
+    asciiContrast: document.getElementById('ascii-contrast'),
+    asciiContrastVal: document.getElementById('ascii-contrast-val'),
+    asciiEdge: document.getElementById('ascii-edge'),
+    asciiEdgeVal: document.getElementById('ascii-edge-val'),
+    asciiDither: document.getElementById('ascii-dither'),
+    asciiDitherVal: document.getElementById('ascii-dither-val'),
+    asciiRangeLo: document.getElementById('ascii-range-lo'),
+    asciiRangeLoVal: document.getElementById('ascii-range-lo-val'),
+    asciiRangeHi: document.getElementById('ascii-range-hi'),
+    asciiRangeHiVal: document.getElementById('ascii-range-hi-val'),
+    asciiBg: document.getElementById('ascii-bg'),
+    asciiFg: document.getElementById('ascii-fg'),
+    glitchPanel: document.getElementById('glitch-panel'),
+    glitchInt: document.getElementById('glitch-int'),
+    glitchIntVal: document.getElementById('glitch-int-val'),
+    glitchAccent: document.getElementById('glitch-accent'),
+    glitchScan: document.getElementById('glitch-scan'),
+    xrayPanel: document.getElementById('xray-panel'),
+    xrayContrast: document.getElementById('xray-contrast'),
+    xrayContrastVal: document.getElementById('xray-contrast-val'),
+    xrayMid: document.getElementById('xray-mid'),
+    xrayBright: document.getElementById('xray-bright'),
+    embroideryPanel: document.getElementById('embroidery-panel'),
+    embCell: document.getElementById('emb-cell'),
+    embCellVal: document.getElementById('emb-cell-val'),
+    embDetail: document.getElementById('emb-detail'),
+    embDetailVal: document.getElementById('emb-detail-val'),
+    embFabric: document.getElementById('emb-fabric'),
+    embHi: document.getElementById('emb-hi'),
+    embLo: document.getElementById('emb-lo'),
+    dreamPanel: document.getElementById('dream-panel'),
+    dreamHaze: document.getElementById('dream-haze'),
+    dreamHazeVal: document.getElementById('dream-haze-val'),
+    dreamPastel: document.getElementById('dream-pastel'),
+    dreamPastelVal: document.getElementById('dream-pastel-val'),
+    dreamGradA: document.getElementById('dream-grad-a'),
+    dreamGradB: document.getElementById('dream-grad-b'),
+    dreamVig: document.getElementById('dream-vig'),
+    wornPanel: document.getElementById('worn-panel'),
+    wornAging: document.getElementById('worn-aging'),
+    wornAgingVal: document.getElementById('worn-aging-val'),
+    wornGrime: document.getElementById('worn-grime'),
+    wornGrimeVal: document.getElementById('worn-grime-val'),
+    wornPaper: document.getElementById('worn-paper'),
+    wornStain: document.getElementById('worn-stain'),
+    wornEdge: document.getElementById('worn-edge'),
+    pixelPanel: document.getElementById('pixel-panel'),
+    pixelBlock: document.getElementById('pixel-block'),
+    pixelBlockVal: document.getElementById('pixel-block-val'),
+    pixelGrid: document.getElementById('pixel-grid'),
+    pixelGridVal: document.getElementById('pixel-grid-val'),
+    pixelHi: document.getElementById('pixel-hi'),
+    pixelLo: document.getElementById('pixel-lo'),
+    pixelBorder: document.getElementById('pixel-border'),
+    woodcutPanel: document.getElementById('woodcut-panel'),
+    woodBlock: document.getElementById('wood-block'),
+    woodBlockVal: document.getElementById('wood-block-val'),
+    woodThresh: document.getElementById('wood-thresh'),
+    woodThreshVal: document.getElementById('wood-thresh-val'),
+    woodEdge: document.getElementById('wood-edge'),
+    woodEdgeVal: document.getElementById('wood-edge-val'),
+    woodPaper: document.getElementById('wood-paper'),
+    woodInk: document.getElementById('wood-ink'),
+    woodMid: document.getElementById('wood-mid'),
+    overlayGrain: document.getElementById('overlay-grain'),
+    overlayGrainVal: document.getElementById('overlay-grain-val'),
+    modeBtns: document.querySelectorAll('.mode-btn'),
+    styleBtns: document.querySelectorAll('#halftone-block .style-btn')
+  };
+
+  let imageData = null;
+  let imageW = 0;
+  let imageH = 0;
+  let elements = [];
+  let risoLayers = [];
+  let currentStyle = 'classic';
+  let renderMode = 'halftone';
+  let inverted = false;
+  let debounceTimer = null;
+
+  const checkerCanvas = document.createElement('canvas');
+  checkerCanvas.width = 16;
+  checkerCanvas.height = 16;
+  const cctx = checkerCanvas.getContext('2d');
+  cctx.fillStyle = '#2a2a32';
+  cctx.fillRect(0, 0, 16, 16);
+  cctx.fillStyle = '#1e1e26';
+  cctx.fillRect(0, 0, 8, 8);
+  cctx.fillRect(8, 8, 8, 8);
+
+  function sampleBrightness(data, width, height, cx, cy, halfSize) {
+    const step = 2;
+    let sum = 0;
+    let count = 0;
+    const x0 = Math.ceil(cx - halfSize);
+    const x1 = Math.floor(cx + halfSize);
+    const y0 = Math.ceil(cy - halfSize);
+    const y1 = Math.floor(cy + halfSize);
+    for (let y = y0; y <= y1; y += step) {
+      for (let x = x0; x <= x1; x += step) {
+        if (x < 0 || x >= width || y < 0 || y >= height) continue;
+        const idx = (y * width + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const a = data[idx + 3];
+        const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const alpha = a / 255;
+        const bright = luma * alpha + (1 - alpha);
+        sum += bright;
+        count++;
+      }
+    }
+    return count > 0 ? sum / count : 1;
+  }
+
+  function getLumaAt(data, iw, ih, x, y) {
+    const xi = x | 0;
+    const yi = y | 0;
+    if (xi < 0 || yi < 0 || xi >= iw || yi >= ih) return 1;
+    const idx = (yi * iw + xi) * 4;
+    const a = data[idx + 3] / 255;
+    const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+    return lum * a + (1 - a);
+  }
+
+  function applyDarkness(brightness, invertedFlag, contrast) {
+    let darkness = 1 - brightness;
+    if (invertedFlag) darkness = 1 - darkness;
+    darkness = Math.max(0, Math.min(1, darkness));
+    const gamma = 100 / contrast;
+    darkness = Math.pow(darkness, gamma);
+    return darkness;
+  }
+
+  /**
+   * 將取樣亮度微抬（避免照片略欠曝時整片糊黑），再交給 applyDarkness。
+   */
+  function brightnessForScreenPrint(brightness) {
+    return Math.min(1, brightness * 0.96 + 0.045);
+  }
+
+  /**
+   * 絲網印階調：黑場不從 0 就滿墨、最深區刻意留一點「布纹/透气」，避免整片死黑。
+   * 回傳 0～1 的「上墨量」，供 sqrt 對應網點面積。
+   */
+  function toScreenInk(darkness) {
+    let d = Math.max(0, Math.min(1, darkness));
+    const blackPoint = 0.065;
+    if (d <= blackPoint) return 0;
+    d = (d - blackPoint) / (1 - blackPoint);
+    d = Math.max(0, Math.min(1, d));
+    d = Math.pow(d, 1.08);
+    return Math.min(0.85, d);
+  }
+
+  function makeLCG(seed) {
+    let s = seed >>> 0;
+    return function next() {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function buildElements() {
+    if (!imageData) return [];
+    const data = imageData.data;
+    const width = imageW;
+    const height = imageH;
+    const density = parseInt(els.density.value, 10);
+    const contrast = parseInt(els.contrast.value, 10);
+    const cfg = STYLES[currentStyle];
+    const out = [];
+
+    const cx = width / 2;
+    const cy = height / 2;
+    const rad = (cfg.angle || 0) * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    function mapToImage(ix, iy) {
+      const dx = ix * cos - iy * sin;
+      const dy = ix * sin + iy * cos;
+      return { x: cx + dx, y: cy + dy };
+    }
+
+    if (cfg.kind === 'line') {
+      const spacing = density;
+      const colStep = spacing * 0.4;
+      const maxBar = spacing * 0.88;
+      for (let row = 0, y = 0; y < height + spacing; row++, y += spacing) {
+        for (let col = 0, x = 0; x < width + colStep; col++, x += colStep) {
+          const bRaw = sampleBrightness(data, width, height, x, y, spacing * 0.35);
+          const brightness = brightnessForScreenPrint(bRaw);
+          const darkness = applyDarkness(brightness, inverted, contrast);
+          const ink = toScreenInk(darkness);
+          if (ink < 0.02) continue;
+          const barH = maxBar * ink;
+          if (barH < 0.45) continue;
+          out.push({ type: 'line', x, y, w: colStep * 0.95, h: barH });
+        }
+      }
+      return out;
+    }
+
+    if (cfg.kind === 'noise') {
+      const spacing = density * (cfg.spaceMult || 1);
+      const step = spacing * 0.9;
+      const rand = makeLCG(LCG_SEED_INIT);
+      for (let y = 0; y < height + step; y += step) {
+        for (let x = 0; x < width + step; x += step) {
+          const bRaw = sampleBrightness(data, width, height, x, y, spacing * 0.35);
+          const brightness = brightnessForScreenPrint(bRaw);
+          const darkness = applyDarkness(brightness, inverted, contrast);
+          const ink = toScreenInk(darkness);
+          if (ink < 0.02) continue;
+          const p = ink * 0.9;
+          if (rand() > p) continue;
+          const jitter = spacing * 0.35;
+          const px = x + (rand() - 0.5) * 2 * jitter;
+          const py = y + (rand() - 0.5) * 2 * jitter;
+          const r = Math.max(0.45, spacing * 0.24 * Math.sqrt(ink));
+          out.push({ type: 'noiseDot', x: px, y: py, r });
+        }
+      }
+      return out;
+    }
+
+    const spacing = density * (cfg.spaceMult || 1);
+    const maxR = spacing * 0.46;
+    const sampleR = spacing * 0.33;
+    const iMax = Math.ceil(Math.hypot(width, height) / spacing) + 2;
+
+    for (let j = -iMax; j <= iMax; j++) {
+      for (let i = -iMax; i <= iMax; i++) {
+        const { x: px, y: py } = mapToImage(i * spacing, j * spacing);
+        if (px < -sampleR || px >= width + sampleR || py < -sampleR || py >= height + sampleR) continue;
+        const bRaw = sampleBrightness(data, width, height, px, py, sampleR);
+        const brightness = brightnessForScreenPrint(bRaw);
+        const darkness = applyDarkness(brightness, inverted, contrast);
+        const ink = toScreenInk(darkness);
+        if (ink < 0.02) continue;
+        const r = maxR * Math.sqrt(ink);
+        if (r < 0.45) continue;
+        if (cfg.kind === 'circle') {
+          out.push({ type: 'circle', x: px, y: py, r });
+        } else if (cfg.kind === 'square') {
+          out.push({ type: 'pixel', x: px, y: py, s: r * 2 });
+        }
+      }
+    }
+
+    return out;
+  }
+
+  function cloneImageDataCopy() {
+    return new ImageData(new Uint8ClampedArray(imageData.data), imageW, imageH);
+  }
+
+  function buildRisoLayers() {
+    if (!imageData) return [];
+    const data = imageData.data;
+    const width = imageW;
+    const height = imageH;
+    const density = parseInt(els.risoDensity.value, 10);
+    const mis = parseInt(els.risoMisalign.value, 10) / 100;
+    const contrast = 100;
+    const inks = [
+      { color: els.risoInk1.value, angle: 14, ox: -1, oy: -0.9 },
+      { color: els.risoInk2.value, angle: -11, ox: 1.3, oy: 0.5 },
+      { color: els.risoInk3.value, angle: 7, ox: -0.4, oy: 1.2 }
+    ];
+    const cx = width / 2;
+    const cy = height / 2;
+    const layers = [];
+
+    for (let li = 0; li < inks.length; li++) {
+      const ink = inks[li];
+      const rad = ink.angle * Math.PI / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const spacing = density * (0.95 + li * 0.04);
+      const maxR = spacing * 0.46;
+      const sampleR = spacing * 0.32;
+      const dxm = ink.ox * mis * 4;
+      const dym = ink.oy * mis * 4;
+      const circles = [];
+      const iMax = Math.ceil(Math.hypot(width, height) / spacing) + 2;
+
+      for (let j = -iMax; j <= iMax; j++) {
+        for (let i = -iMax; i <= iMax; i++) {
+          const dx = i * spacing * cos - j * spacing * sin;
+          const dy = i * spacing * sin + j * spacing * cos;
+          const px = cx + dx + dxm;
+          const py = cy + dy + dym;
+          if (px < -sampleR || px >= width + sampleR || py < -sampleR || py >= height + sampleR) continue;
+          const bRaw = sampleBrightness(data, width, height, px, py, sampleR);
+          const brightness = brightnessForScreenPrint(bRaw);
+          const darkness = applyDarkness(brightness, false, contrast);
+          const inkAmt = toScreenInk(darkness);
+          if (inkAmt < 0.02) continue;
+          const r = maxR * Math.sqrt(inkAmt) * (0.82 + li * 0.04);
+          if (r < 0.42) continue;
+          circles.push({ x: px, y: py, r });
+        }
+      }
+      layers.push({ color: ink.color, circles: circles });
+    }
+    return layers;
+  }
+
+  function drawChecker(ctx, w, h) {
+    const pattern = ctx.createPattern(checkerCanvas, 'repeat');
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawCheckerTinted(ctx, w, h, baseHex) {
+    const base = parseHexColor(baseHex);
+    const up = {
+      r: Math.min(255, base.r + 24),
+      g: Math.min(255, base.g + 24),
+      b: Math.min(255, base.b + 24)
+    };
+    const dn = {
+      r: Math.max(0, base.r - 16),
+      g: Math.max(0, base.g - 16),
+      b: Math.max(0, base.b - 16)
+    };
+    const p = document.createElement('canvas');
+    p.width = 16;
+    p.height = 16;
+    const pctx = p.getContext('2d');
+    pctx.fillStyle = 'rgb(' + base.r + ',' + base.g + ',' + base.b + ')';
+    pctx.fillRect(0, 0, 16, 16);
+    pctx.fillStyle = 'rgb(' + dn.r + ',' + dn.g + ',' + dn.b + ')';
+    pctx.fillRect(0, 0, 8, 8);
+    pctx.fillRect(8, 8, 8, 8);
+    pctx.fillStyle = 'rgb(' + up.r + ',' + up.g + ',' + up.b + ')';
+    pctx.fillRect(8, 0, 8, 8);
+    pctx.fillRect(0, 8, 8, 8);
+    ctx.fillStyle = ctx.createPattern(p, 'repeat');
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function checkerPatternSvgXml(baseHex) {
+    const base = parseHexColor(baseHex);
+    const up = {
+      r: Math.min(255, base.r + 24),
+      g: Math.min(255, base.g + 24),
+      b: Math.min(255, base.b + 24)
+    };
+    const dn = {
+      r: Math.max(0, base.r - 16),
+      g: Math.max(0, base.g - 16),
+      b: Math.max(0, base.b - 16)
+    };
+    return (
+      '<rect width="16" height="16" fill="rgb(' +
+      base.r +
+      ',' +
+      base.g +
+      ',' +
+      base.b +
+      ')"/><rect width="8" height="8" fill="rgb(' +
+      dn.r +
+      ',' +
+      dn.g +
+      ',' +
+      dn.b +
+      ')"/><rect x="8" y="8" width="8" height="8" fill="rgb(' +
+      dn.r +
+      ',' +
+      dn.g +
+      ',' +
+      dn.b +
+      ')"/><rect x="8" width="8" height="8" fill="rgb(' +
+      up.r +
+      ',' +
+      up.g +
+      ',' +
+      up.b +
+      ')"/><rect y="8" width="8" height="8" fill="rgb(' +
+      up.r +
+      ',' +
+      up.g +
+      ',' +
+      up.b +
+      ')"/>'
+    );
+  }
+
+  function drawHalftonePattern(ctx, w, h) {
+    const color = els.color.value;
+    if (!inverted) {
+      ctx.fillStyle = color;
+      for (const el of elements) {
+        if (el.type === 'circle') {
+          ctx.beginPath();
+          ctx.arc(el.x, el.y, el.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (el.type === 'pixel') {
+          ctx.save();
+          ctx.translate(el.x, el.y);
+          ctx.rotate(Math.PI / 4);
+          const side = el.s / Math.SQRT2;
+          ctx.fillRect(-side / 2, -side / 2, side, side);
+          ctx.restore();
+        } else if (el.type === 'line') {
+          ctx.fillRect(el.x - el.w / 2, el.y - el.h / 2, el.w, el.h);
+        } else if (el.type === 'noiseDot') {
+          ctx.beginPath();
+          ctx.arc(el.x, el.y, el.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      const off = document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext('2d');
+      octx.fillStyle = color;
+      octx.fillRect(0, 0, w, h);
+      octx.globalCompositeOperation = 'destination-out';
+      for (const el of elements) {
+        if (el.type === 'circle') {
+          octx.beginPath();
+          octx.arc(el.x, el.y, el.r, 0, Math.PI * 2);
+          octx.fill();
+        } else if (el.type === 'pixel') {
+          octx.save();
+          octx.translate(el.x, el.y);
+          octx.rotate(Math.PI / 4);
+          const side = el.s / Math.SQRT2;
+          octx.fillRect(-side / 2, -side / 2, side, side);
+          octx.restore();
+        } else if (el.type === 'line') {
+          octx.fillRect(el.x - el.w / 2, el.y - el.h / 2, el.w, el.h);
+        } else if (el.type === 'noiseDot') {
+          octx.beginPath();
+          octx.arc(el.x, el.y, el.r, 0, Math.PI * 2);
+          octx.fill();
+        }
+      }
+      ctx.drawImage(off, 0, 0);
+    }
+  }
+
+  function drawRisoPattern(ctx, w, h) {
+    ctx.fillStyle = els.risoPaper.value;
+    ctx.fillRect(0, 0, w, h);
+    const prev = ctx.globalCompositeOperation;
+    for (let L = 0; L < risoLayers.length; L++) {
+      const layer = risoLayers[L];
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = 0.78 + L * 0.04;
+      ctx.fillStyle = layer.color;
+      for (const c of layer.circles) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = prev;
+  }
+
+  function applyFilmGrain(ctx, w, h, strength) {
+    if (strength < 0.004) return;
+    const id = ctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    const rand = makeLCG(GRAIN_LCG);
+    const amp = strength * 52;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 8) continue;
+      const n = (rand() - 0.5) * 2 * amp;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+    }
+    ctx.putImageData(id, 0, 0);
+  }
+
+  function applyVintage(ctx, w, h, str01, warm01, vig01) {
+    const id = ctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxR = Math.hypot(cx, cy) || 1;
+    const s = str01;
+    const wv = warm01;
+    const vg = vig01;
+    let x;
+    let y;
+    let i;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        i = (y * w + x) * 4;
+        if (d[i + 3] < 12) continue;
+        let r = d[i] / 255;
+        let g = d[i + 1] / 255;
+        let b = d[i + 2] / 255;
+        const lift = s * 0.14;
+        r = r * (1 - lift) + lift * 0.96;
+        g = g * (1 - lift) + lift * 0.9;
+        b = b * (1 - lift) + lift * 0.82;
+        r += wv * s * 0.1;
+        g += wv * s * 0.04;
+        b -= wv * s * 0.08;
+        const L = 0.299 * r + 0.587 * g + 0.114 * b;
+        const desat = s * 0.18;
+        r = r + (L - r) * desat;
+        g = g + (L - g) * desat;
+        b = b + (L - b) * desat;
+        d[i] = Math.round(Math.max(0, Math.min(1, r)) * 255);
+        d[i + 1] = Math.round(Math.max(0, Math.min(1, g)) * 255);
+        d[i + 2] = Math.round(Math.max(0, Math.min(1, b)) * 255);
+      }
+    }
+    if (vg > 0.02) {
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          i = (y * w + x) * 4;
+          if (d[i + 3] < 12) continue;
+          const dist = Math.hypot(x - cx, y - cy) / maxR;
+          const dark = dist * dist * vg * 0.88;
+          d[i] = Math.round(d[i] * (1 - dark));
+          d[i + 1] = Math.round(d[i + 1] * (1 - dark));
+          d[i + 2] = Math.round(d[i + 2] * (1 - dark));
+        }
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+  }
+
+  function clamp255(v) {
+    v = v | 0;
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+  }
+
+  function parseHexColor(hex) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());
+    if (!m) return { r: 125, g: 211, b: 192 };
+    return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+  }
+
+  function renderAsciiArt(ctx, w, h) {
+    const cell = Math.max(4, parseInt(els.asciiCell.value, 10));
+    const brightnessBias = (parseInt(els.asciiBrightness.value, 10) - 50) / 70;
+    const contrast = parseInt(els.asciiContrast.value, 10) / 100;
+    const edgeW = parseInt(els.asciiEdge.value, 10) / 100;
+    const ditherStrength = parseInt(els.asciiDither.value, 10) / 100;
+    const bg = parseHexColor(els.asciiBg.value);
+    const fg = parseHexColor(els.asciiFg.value);
+    const data = imageData.data;
+    const iw = imageW;
+    const ih = imageH;
+
+    ctx.fillStyle = 'rgb(' + bg.r + ',' + bg.g + ',' + bg.b + ')';
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = '500 ' + cell + 'px Consolas, "Cascadia Mono", "Courier New", ui-monospace, monospace';
+    ctx.textBaseline = 'top';
+
+    const cols = Math.ceil(w / cell);
+    const rows = Math.ceil(h / cell);
+    const n = cols * rows;
+    const cellLum = new Float32Array(n);
+
+    let j;
+    let i;
+    let idx;
+    let gy;
+    let gx;
+    let py;
+    let px;
+    for (j = 0; j < rows; j++) {
+      for (i = 0; i < cols; i++) {
+        idx = i + j * cols;
+        let sum = 0;
+        let cnt = 0;
+        const x0 = i * cell;
+        const y0 = j * cell;
+        for (py = y0; py < y0 + cell && py < ih; py++) {
+          for (px = x0; px < x0 + cell && px < iw; px++) {
+            const idp = (py * iw + px) * 4;
+            const lum = (0.299 * data[idp] + 0.587 * data[idp + 1] + 0.114 * data[idp + 2]) / 255;
+            const a = data[idp + 3] / 255;
+            sum += lum * a + (1 - a);
+            cnt++;
+          }
+        }
+        cellLum[idx] = cnt ? sum / cnt : 1;
+      }
+    }
+
+    const edgeArr = new Float32Array(n);
+    function getCL(ii, jj) {
+      if (ii < 0) ii = 0;
+      else if (ii >= cols) ii = cols - 1;
+      if (jj < 0) jj = 0;
+      else if (jj >= rows) jj = rows - 1;
+      return cellLum[ii + jj * cols];
+    }
+    for (j = 0; j < rows; j++) {
+      for (i = 0; i < cols; i++) {
+        idx = i + j * cols;
+        const gxv = (getCL(i + 1, j) - getCL(i - 1, j)) * 0.5;
+        const gyv = (getCL(i, j + 1) - getCL(i, j - 1)) * 0.5;
+        edgeArr[idx] = Math.min(1, Math.hypot(gxv, gyv) * 2.35);
+      }
+    }
+
+    let lo = parseInt(els.asciiRangeLo.value, 10) / 100;
+    let hi = parseInt(els.asciiRangeHi.value, 10) / 100;
+    if (lo > hi) {
+      const tmp = lo;
+      lo = hi;
+      hi = tmp;
+    }
+    const span = Math.max(0.02, hi - lo);
+
+    const mappedArr = new Float32Array(n);
+    for (idx = 0; idx < n; idx++) {
+      let t = (cellLum[idx] - 0.5) * contrast + 0.5 + brightnessBias;
+      t += edgeW * (edgeArr[idx] - 0.5) * 0.78;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      let mapped = (t - lo) / span;
+      if (mapped < 0) mapped = 0;
+      else if (mapped > 1) mapped = 1;
+      mapped = Math.pow(mapped, 0.92);
+      mappedArr[idx] = mapped;
+    }
+
+    const rampLen = ASCII_RAMP.length;
+    const errBuf = new Float32Array(n);
+    const outDark = new Float32Array(n);
+    for (j = 0; j < rows; j++) {
+      for (i = 0; i < cols; i++) {
+        idx = i + j * cols;
+        let d = 1 - mappedArr[idx] + errBuf[idx];
+        if (d < 0) d = 0;
+        else if (d > 1) d = 1;
+        const q = Math.round(d * (rampLen - 1)) / (rampLen - 1);
+        const e = (d - q) * ditherStrength;
+        if (i + 1 < cols) errBuf[idx + 1] += e * (7 / 16);
+        if (i - 1 >= 0 && j + 1 < rows) errBuf[idx - 1 + cols] += e * (3 / 16);
+        if (j + 1 < rows) errBuf[idx + cols] += e * (5 / 16);
+        if (i + 1 < cols && j + 1 < rows) errBuf[idx + 1 + cols] += e * (1 / 16);
+        outDark[idx] = q;
+      }
+    }
+
+    for (j = 0; j < rows; j++) {
+      for (i = 0; i < cols; i++) {
+        idx = i + j * cols;
+        const d = outDark[idx];
+        const charIdx = Math.min(rampLen - 1, Math.round(d * (rampLen - 1)));
+        const ch = ASCII_RAMP.charAt(charIdx) || ' ';
+        const vis = 1 - d;
+        const mix = 0.14 + 0.86 * vis;
+        const cr = Math.round(bg.r + (fg.r - bg.r) * mix);
+        const cg = Math.round(bg.g + (fg.g - bg.g) * mix);
+        const cb = Math.round(bg.b + (fg.b - bg.b) * mix);
+        ctx.fillStyle = 'rgb(' + cr + ',' + cg + ',' + cb + ')';
+        gx = i * cell;
+        gy = j * cell;
+        const ty = gy + Math.max(0, cell * 0.12);
+        ctx.fillText(ch, gx, ty);
+      }
+    }
+  }
+
+  function renderGlitchEffect(ctx, w, h) {
+    const s = parseInt(els.glitchInt.value, 10) / 100;
+    const id = cloneImageDataCopy();
+    const d = id.data;
+    const c = new Uint8ClampedArray(d);
+    const rx = Math.round(s * 20);
+    const gx = Math.round(-s * 6);
+    const bx = Math.round(-s * 18);
+    function xc(x, dx) {
+      return Math.max(0, Math.min(w - 1, x + dx));
+    }
+    let x;
+    let y;
+    let i;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        i = (y * w + x) * 4;
+        const iR = (y * w + xc(x, rx)) * 4;
+        const iG = (y * w + xc(x, gx)) * 4;
+        const iB = (y * w + xc(x, bx)) * 4;
+        d[i] = c[iR];
+        d[i + 1] = c[iG + 1];
+        d[i + 2] = c[iB + 2];
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+    if (s < 0.03) return;
+    const rand = makeLCG(20431);
+    const tmp = document.createElement('canvas');
+    tmp.width = w;
+    tmp.height = h;
+    tmp.getContext('2d').drawImage(ctx.canvas, 0, 0);
+    const strips = 4 + Math.floor(s * 26);
+    let t;
+    for (t = 0; t < strips; t++) {
+      const yy = (rand() * Math.max(1, h - 2)) | 0;
+      const sh = Math.max(1, (rand() * h * 0.04 * s + 1) | 0);
+      const ox = Math.round((rand() - 0.5) * w * 0.06 * (0.45 + s * 1.6));
+      ctx.drawImage(tmp, 0, yy, w, sh, ox, yy, w, sh);
+    }
+    const acc = parseHexColor(els.glitchAccent.value);
+    const blocks = Math.floor(22 * s);
+    for (t = 0; t < blocks; t++) {
+      const bx0 = (rand() * Math.max(1, w - 16)) | 0;
+      const by0 = (rand() * Math.max(1, h - 6)) | 0;
+      const bw = Math.max(2, (rand() * 48 * s + 2) | 0);
+      const bh = Math.max(2, (rand() * 16 * s + 1) | 0);
+      const j = rand();
+      const rr = Math.round(acc.r * (0.55 + j * 0.45) + 255 * (1 - j) * 0.15);
+      const gg = Math.round(acc.g * (0.5 + rand() * 0.5));
+      const bb = Math.round(acc.b * (0.45 + rand() * 0.55));
+      ctx.fillStyle =
+        'rgba(' + rr + ',' + gg + ',' + bb + ',' + (0.08 + s * 0.26) + ')';
+      ctx.fillRect(bx0, by0, bw, bh);
+    }
+    if (s > 0.12) {
+      const scn = parseHexColor(els.glitchScan.value);
+      ctx.fillStyle = 'rgba(' + scn.r + ',' + scn.g + ',' + scn.b + ',0.04)';
+      for (t = 0; t < h; t += 3) {
+        ctx.fillRect(0, t, w, 1);
+      }
+    }
+  }
+
+  function renderXrayNegative(ctx, w, h) {
+    const contrast = parseInt(els.xrayContrast.value, 10) / 100;
+    const mid = parseHexColor(els.xrayMid.value);
+    const brt = parseHexColor(els.xrayBright.value);
+    const id = cloneImageDataCopy();
+    const d = id.data;
+    let i;
+    for (i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 12) continue;
+      const r0 = 255 - d[i];
+      const g0 = 255 - d[i + 1];
+      const b0 = 255 - d[i + 2];
+      const L = (0.299 * r0 + 0.587 * g0 + 0.114 * b0) / 255;
+      const u = L < 0 ? 0 : L > 1 ? 1 : L;
+      const e = Math.pow(u, 0.88);
+      let r = mid.r + (brt.r - mid.r) * e;
+      let g = mid.g + (brt.g - mid.g) * e;
+      let b = mid.b + (brt.b - mid.b) * e;
+      const c = 0.5 + contrast * 0.72;
+      r = (r - 128) * c + 128;
+      g = (g - 128) * c + 128;
+      b = (b - 128) * c + 128;
+      d[i] = clamp255(r);
+      d[i + 1] = clamp255(g);
+      d[i + 2] = clamp255(b);
+    }
+    ctx.putImageData(id, 0, 0);
+  }
+
+  function embLerpRgb(a, b, t) {
+    return {
+      r: a.r + (b.r - a.r) * t,
+      g: a.g + (b.g - a.g) * t,
+      b: a.b + (b.b - a.b) * t
+    };
+  }
+
+  function embSampleAvg(data, w, h, x0, y0, cw, ch) {
+    let sr = 0;
+    let sg = 0;
+    let sb = 0;
+    let cnt = 0;
+    let py;
+    let px;
+    for (py = y0; py < y0 + ch && py < h; py++) {
+      for (px = x0; px < x0 + cw && px < w; px++) {
+        const ix = (py * w + px) * 4;
+        sr += data[ix];
+        sg += data[ix + 1];
+        sb += data[ix + 2];
+        cnt++;
+      }
+    }
+    if (!cnt) return { r: 128, g: 128, b: 128, lum: 0.5 };
+    sr /= cnt;
+    sg /= cnt;
+    sb /= cnt;
+    const lum = (0.299 * sr + 0.587 * sg + 0.114 * sb) / 255;
+    return { r: sr, g: sg, b: sb, lum: lum < 0 ? 0 : lum > 1 ? 1 : lum };
+  }
+
+  function drawCrossStitch(
+    ctx,
+    cx,
+    cy,
+    half,
+    threadRgb,
+    shadowRgb,
+    hiRgb,
+    lineW,
+    lineWHi
+  ) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(' + shadowRgb.r + ',' + shadowRgb.g + ',' + shadowRgb.b + ',0.55)';
+    ctx.lineWidth = lineW * 1.35;
+    ctx.beginPath();
+    ctx.moveTo(cx - half + 1.1, cy - half + 1.1);
+    ctx.lineTo(cx + half + 1.1, cy + half + 1.1);
+    ctx.moveTo(cx + half - 1.1, cy - half + 1.1);
+    ctx.lineTo(cx - half - 1.1, cy + half - 1.1);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgb(' + threadRgb.r + ',' + threadRgb.g + ',' + threadRgb.b + ')';
+    ctx.lineWidth = lineW;
+    ctx.beginPath();
+    ctx.moveTo(cx - half, cy - half);
+    ctx.lineTo(cx + half, cy + half);
+    ctx.moveTo(cx + half, cy - half);
+    ctx.lineTo(cx - half, cy + half);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(' + hiRgb.r + ',' + hiRgb.g + ',' + hiRgb.b + ',0.92)';
+    ctx.lineWidth = lineWHi;
+    ctx.beginPath();
+    ctx.moveTo(cx - half * 0.92, cy - half * 0.92);
+    ctx.lineTo(cx + half * 0.92, cy + half * 0.92);
+    ctx.stroke();
+  }
+
+  function renderEmbroideryStitch(ctx, w, h) {
+    const cell = parseInt(els.embCell.value, 10);
+    const sub = parseInt(els.embDetail.value, 10);
+    const fabric = parseHexColor(els.embFabric.value);
+    const hi = parseHexColor(els.embHi.value);
+    const lo = parseHexColor(els.embLo.value);
+    const data = imageData.data;
+    ctx.fillStyle = 'rgb(' + fabric.r + ',' + fabric.g + ',' + fabric.b + ')';
+    ctx.fillRect(0, 0, w, h);
+    const d1 = {
+      r: Math.max(0, fabric.r - 22),
+      g: Math.max(0, fabric.g - 22),
+      b: Math.max(0, fabric.b - 22)
+    };
+    const d2 = {
+      r: Math.min(255, fabric.r + 14),
+      g: Math.min(255, fabric.g + 14),
+      b: Math.min(255, fabric.b + 14)
+    };
+    ctx.strokeStyle = 'rgba(' + d1.r + ',' + d1.g + ',' + d1.b + ',0.14)';
+    ctx.lineWidth = 1;
+    let t;
+    for (t = 0; t < h; t += 4) {
+      ctx.beginPath();
+      ctx.moveTo(0, t + 0.5);
+      ctx.lineTo(w, t + 0.5);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(' + d2.r + ',' + d2.g + ',' + d2.b + ',0.1)';
+    for (t = 0; t < w; t += 4) {
+      ctx.beginPath();
+      ctx.moveTo(t + 0.5, 0);
+      ctx.lineTo(t + 0.5, h);
+      ctx.stroke();
+    }
+    const sc = cell / sub;
+    const lineW = Math.max(0.75, sc * 0.095);
+    const lineWHi = Math.max(0.45, sc * 0.048);
+    const half = sc * 0.4;
+    let y;
+    let x;
+    let sj;
+    let si;
+    for (y = 0; y < h; y += cell) {
+      for (x = 0; x < w; x += cell) {
+        for (sj = 0; sj < sub; sj++) {
+          for (si = 0; si < sub; si++) {
+            const ax = Math.round(x + si * sc);
+            const ay = Math.round(y + sj * sc);
+            const samp = embSampleAvg(data, w, h, ax, ay, Math.ceil(sc), Math.ceil(sc));
+            const k = 0.28 + samp.lum * 0.62;
+            const imgTint = { r: samp.r, g: samp.g, b: samp.b };
+            const rawT = embLerpRgb(embLerpRgb(lo, imgTint, 0.55), hi, k);
+            const threadRgb = {
+              r: Math.round(Math.max(0, Math.min(255, rawT.r))),
+              g: Math.round(Math.max(0, Math.min(255, rawT.g))),
+              b: Math.round(Math.max(0, Math.min(255, rawT.b)))
+            };
+            const rawS = embLerpRgb(threadRgb, lo, 0.52);
+            const shadowRgb = {
+              r: Math.round(Math.max(0, Math.min(255, rawS.r))),
+              g: Math.round(Math.max(0, Math.min(255, rawS.g))),
+              b: Math.round(Math.max(0, Math.min(255, rawS.b)))
+            };
+            const rawH = embLerpRgb(threadRgb, hi, 0.48);
+            const hiRgb = {
+              r: Math.round(Math.max(0, Math.min(255, rawH.r + 22))),
+              g: Math.round(Math.max(0, Math.min(255, rawH.g + 22))),
+              b: Math.round(Math.max(0, Math.min(255, rawH.b + 22)))
+            };
+            const cx = ax + sc * 0.5;
+            const cy = ay + sc * 0.5;
+            drawCrossStitch(ctx, cx, cy, half, threadRgb, shadowRgb, hiRgb, lineW, lineWHi);
+          }
+        }
+        const hole = 'rgba(' + d1.r + ',' + d1.g + ',' + d1.b + ',0.18)';
+        ctx.fillStyle = hole;
+        const r0 = Math.max(1.1, cell * 0.06);
+        ctx.beginPath();
+        ctx.arc(x + r0, y + r0, r0 * 0.45, 0, Math.PI * 2);
+        ctx.arc(x + cell - r0, y + r0, r0 * 0.45, 0, Math.PI * 2);
+        ctx.arc(x + r0, y + cell - r0, r0 * 0.45, 0, Math.PI * 2);
+        ctx.arc(x + cell - r0, y + cell - r0, r0 * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function dreamGradePixels(id, pastel) {
+    const d = id.data;
+    const p = pastel;
+    let i;
+    for (i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 10) continue;
+      let r = d[i] / 255;
+      let g = d[i + 1] / 255;
+      let b = d[i + 2] / 255;
+      const lift = 0.05 + p * 0.14;
+      r = r * (1 - lift) + 0.97 * lift;
+      g = g * (1 - lift) + 0.94 * lift;
+      b = b * (1 - lift) + 0.99 * lift;
+      const L = 0.299 * r + 0.587 * g + 0.114 * b;
+      const s = 1 + p * 0.45;
+      r = Math.max(0, Math.min(1, L + (r - L) * s));
+      g = Math.max(0, Math.min(1, L + (g - L) * s));
+      b = Math.max(0, Math.min(1, L + (b - L) * s));
+      r += p * 0.048;
+      g += p * 0.025;
+      b += p * 0.065;
+      d[i] = clamp255(r * 255);
+      d[i + 1] = clamp255(g * 255);
+      d[i + 2] = clamp255(b * 255);
+    }
+  }
+
+  function renderDreamCore(ctx, w, h) {
+    const haze = parseInt(els.dreamHaze.value, 10) / 100;
+    const pastel = parseInt(els.dreamPastel.value, 10) / 100;
+    const src = document.createElement('canvas');
+    src.width = w;
+    src.height = h;
+    src.getContext('2d').putImageData(cloneImageDataCopy(), 0, 0);
+    const div = 1 + Math.floor(haze * 11);
+    const tw = Math.max(20, Math.round(w / div));
+    const th = Math.max(20, Math.round(h / div));
+    const blurC = document.createElement('canvas');
+    blurC.width = tw;
+    blurC.height = th;
+    const bctx = blurC.getContext('2d');
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = 'high';
+    bctx.drawImage(src, 0, 0, w, h, 0, 0, tw, th);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(blurC, 0, 0, tw, th, 0, 0, w, h);
+    const id = ctx.getImageData(0, 0, w, h);
+    dreamGradePixels(id, pastel);
+    ctx.putImageData(id, 0, 0);
+    const g1 = parseHexColor(els.dreamGradA.value);
+    const g2 = parseHexColor(els.dreamGradB.value);
+    const gv = parseHexColor(els.dreamVig.value);
+    const pa = 0.08 + pastel * 0.16;
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, 'rgba(' + g1.r + ',' + g1.g + ',' + g1.b + ',' + pa + ')');
+    g.addColorStop(0.48, 'rgba(' + g2.r + ',' + g2.g + ',' + g2.b + ',' + (pa * 0.88) + ')');
+    g.addColorStop(1, 'rgba(' + g1.r + ',' + g1.g + ',' + g1.b + ',' + (pa * 0.72) + ')');
+    ctx.fillStyle = g;
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxR = Math.hypot(cx, cy) || 1;
+    const vg = ctx.createRadialGradient(cx, cy, maxR * 0.2, cx, cy, maxR);
+    vg.addColorStop(0, 'rgba(255,255,255,0)');
+    vg.addColorStop(1, 'rgba(' + gv.r + ',' + gv.g + ',' + gv.b + ',' + (0.1 + pastel * 0.22) + ')');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function renderWornTexture(ctx, w, h) {
+    drawChecker(ctx, w, h);
+    ctx.putImageData(cloneImageDataCopy(), 0, 0);
+    const aging = parseInt(els.wornAging.value, 10) / 100;
+    const grime = parseInt(els.wornGrime.value, 10) / 100;
+    const paper = parseHexColor(els.wornPaper.value);
+    const stain = parseHexColor(els.wornStain.value);
+    const edgeC = parseHexColor(els.wornEdge.value);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = 'rgba(' + paper.r + ',' + paper.g + ',' + paper.b + ',' + (0.12 + aging * 0.58) + ')';
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
+    let seed = ((w | 0) * 1315423911) ^ ((h | 0) * 2654435761);
+    function rnd() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = 'rgba(' + stain.r + ',' + stain.g + ',' + stain.b + ',' + (0.06 + aging * 0.32) + ')';
+    ctx.fillRect(0, 0, w, h);
+    const nBlob = Math.floor(6 + grime * 28);
+    let bi;
+    for (bi = 0; bi < nBlob; bi++) {
+      const bx = rnd() * w;
+      const by = rnd() * h;
+      const rx = 18 + rnd() * Math.min(w, h) * 0.32 * (0.35 + grime);
+      const ry = 12 + rnd() * Math.min(w, h) * 0.22 * (0.35 + grime);
+      ctx.beginPath();
+      ctx.ellipse(bx, by, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(' + stain.r + ',' + stain.g + ',' + stain.b + ',' + (0.1 + grime * 0.38) + ')';
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (grime > 0.03) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.lineWidth = 1;
+      const nScr = Math.floor(12 + grime * 55);
+      let si;
+      for (si = 0; si < nScr; si++) {
+        const x0 = rnd() * w;
+        const y0 = rnd() * h;
+        const len = 20 + rnd() * Math.min(w, h) * 0.45;
+        const ang = rnd() * Math.PI;
+        ctx.strokeStyle = 'rgba(255,248,240,' + (0.04 + grime * 0.14) + ')';
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      for (si = 0; si < nScr; si++) {
+        const x0 = rnd() * w;
+        const y0 = rnd() * h;
+        const len = 15 + rnd() * Math.min(w, h) * 0.35;
+        const ang = rnd() * Math.PI;
+        ctx.strokeStyle = 'rgba(' + stain.r + ',' + stain.g + ',' + stain.b + ',' + (0.08 + grime * 0.28) + ')';
+        ctx.lineWidth = 0.6 + rnd() * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      applyFilmGrain(ctx, w, h, grime * 0.38);
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxR = Math.hypot(cx, cy) || 1;
+    const vg = ctx.createRadialGradient(cx, cy, maxR * 0.32, cx, cy, maxR);
+    vg.addColorStop(0, 'rgba(255,255,255,0)');
+    vg.addColorStop(1, 'rgba(' + edgeC.r + ',' + edgeC.g + ',' + edgeC.b + ',' + (aging * 0.42 + grime * 0.18) + ')');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  function renderPixelate(ctx, w, h) {
+    const block = Math.max(2, parseInt(els.pixelBlock.value, 10));
+    const gridA = parseInt(els.pixelGrid.value, 10) / 100;
+    const hi = parseHexColor(els.pixelHi.value);
+    const lo = parseHexColor(els.pixelLo.value);
+    const border = parseHexColor(els.pixelBorder.value);
+    const src = cloneImageDataCopy();
+    const d = src.data;
+    const id = ctx.createImageData(w, h);
+    const o = id.data;
+    const iw = w;
+    const ih = h;
+    const blend = 0.58;
+    let by;
+    let bx;
+    let y;
+    let x;
+    for (by = 0; by < ih; by += block) {
+      for (bx = 0; bx < iw; bx += block) {
+        const bw = Math.min(block, iw - bx);
+        const bh = Math.min(block, ih - by);
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        let sumL = 0;
+        let cnt = 0;
+        for (y = by; y < by + bh; y++) {
+          for (x = bx; x < bx + bw; x++) {
+            const i = (y * iw + x) * 4;
+            const al = d[i + 3] / 255;
+            const r = d[i];
+            const g = d[i + 1];
+            const b = d[i + 2];
+            const lum = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * al + (1 - al);
+            sumR += r * al;
+            sumG += g * al;
+            sumB += b * al;
+            sumL += lum;
+            cnt++;
+          }
+        }
+        const avgR = cnt ? sumR / cnt : 255;
+        const avgG = cnt ? sumG / cnt : 255;
+        const avgB = cnt ? sumB / cnt : 255;
+        const avgL = cnt ? sumL / cnt : 1;
+        const tr = lo.r + (hi.r - lo.r) * avgL;
+        const tg = lo.g + (hi.g - lo.g) * avgL;
+        const tb = lo.b + (hi.b - lo.b) * avgL;
+        const fr = avgR * (1 - blend) + tr * blend;
+        const fg = avgG * (1 - blend) + tg * blend;
+        const fb = avgB * (1 - blend) + tb * blend;
+        const fr0 = clamp255(fr);
+        const fg0 = clamp255(fg);
+        const fb0 = clamp255(fb);
+        for (y = by; y < by + bh; y++) {
+          for (x = bx; x < bx + bw; x++) {
+            const j = (y * iw + x) * 4;
+            o[j] = fr0;
+            o[j + 1] = fg0;
+            o[j + 2] = fb0;
+            o[j + 3] = 255;
+          }
+        }
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+    if (gridA > 0.008) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(' + border.r + ',' + border.g + ',' + border.b + ',' + (gridA * 0.9) + ')';
+      ctx.lineWidth = 1;
+      for (x = 0; x <= iw; x += block) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, ih);
+        ctx.stroke();
+      }
+      for (y = 0; y <= ih; y += block) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(iw, y + 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function renderWoodcut(ctx, w, h) {
+    const data = imageData.data;
+    const iw = imageW;
+    const ih = imageH;
+    const step = parseInt(els.woodBlock.value, 10);
+    const threshP = parseInt(els.woodThresh.value, 10) / 100;
+    const edgeS = parseInt(els.woodEdge.value, 10) / 100;
+    const paper = parseHexColor(els.woodPaper.value);
+    const ink = parseHexColor(els.woodInk.value);
+    const mid = parseHexColor(els.woodMid.value);
+
+    ctx.fillStyle = 'rgb(' + paper.r + ',' + paper.g + ',' + paper.b + ')';
+    ctx.fillRect(0, 0, w, h);
+
+    const tMain = threshP;
+    const tMid = threshP * 0.52;
+    const span = Math.max(0.02, tMain - tMid);
+    let by;
+    let bx;
+    for (by = 0; by < ih; by += step) {
+      for (bx = 0; bx < iw; bx += step) {
+        const lum = sampleBrightness(data, iw, ih, bx + step * 0.5, by + step * 0.5, step * 0.48);
+        const dark = 1 - lum;
+        const bw = Math.min(step, iw - bx);
+        const bh = Math.min(step, ih - by);
+        if (dark >= tMain) {
+          const strength = Math.min(1, ((dark - tMain) / Math.max(0.04, 1 - tMain)) * 1.12);
+          ctx.fillStyle = 'rgba(' + ink.r + ',' + ink.g + ',' + ink.b + ',' + strength + ')';
+          ctx.fillRect(bx, by, bw, bh);
+        } else if (dark >= tMid) {
+          const u = (dark - tMid) / span;
+          ctx.fillStyle = 'rgba(' + mid.r + ',' + mid.g + ',' + mid.b + ',' + u * 0.88 + ')';
+          ctx.fillRect(bx, by, bw, bh);
+        }
+      }
+    }
+
+    if (edgeS > 0.02) {
+      const stride = Math.max(1, Math.floor(step * 0.55));
+      const magTh = 0.07 + edgeS * 0.38;
+      const magTh2 = magTh * magTh;
+      let y;
+      let x;
+      for (y = stride; y < ih - stride; y += stride) {
+        for (x = stride; x < iw - stride; x += stride) {
+          const gx = getLumaAt(data, iw, ih, x + stride, y) - getLumaAt(data, iw, ih, x - stride, y);
+          const gy = getLumaAt(data, iw, ih, x, y + stride) - getLumaAt(data, iw, ih, x, y - stride);
+          if (gx * gx + gy * gy > magTh2) {
+            ctx.globalAlpha = Math.min(1, edgeS * 1.15);
+            ctx.fillStyle = 'rgb(' + ink.r + ',' + ink.g + ',' + ink.b + ')';
+            const ss = Math.max(1, Math.round(stride * 0.55));
+            ctx.fillRect(x, y, ss, ss);
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+    }
+  }
+
+  function renderToCanvas() {
+    if (!imageData) return;
+    const canvas = els.canvas;
+    const w = imageW;
+    const h = imageH;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    if (renderMode === 'halftone') {
+      drawCheckerTinted(ctx, w, h, els.halftoneBg.value);
+      drawHalftonePattern(ctx, w, h);
+    } else if (renderMode === 'grain') {
+      drawChecker(ctx, w, h);
+      ctx.putImageData(cloneImageDataCopy(), 0, 0);
+      const g = parseInt(els.grainMain.value, 10) / 100;
+      applyFilmGrain(ctx, w, h, g);
+      const gt = parseHexColor(els.grainTint.value);
+      ctx.save();
+      ctx.fillStyle = 'rgba(' + gt.r + ',' + gt.g + ',' + gt.b + ',0.26)';
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    } else if (renderMode === 'vintage') {
+      drawChecker(ctx, w, h);
+      ctx.putImageData(cloneImageDataCopy(), 0, 0);
+      applyVintage(
+        ctx,
+        w,
+        h,
+        parseInt(els.vintageStr.value, 10) / 100,
+        parseInt(els.vintageWarm.value, 10) / 100,
+        parseInt(els.vintageVignette.value, 10) / 100
+      );
+      const vt = parseHexColor(els.vintageTint.value);
+      const vo = parseInt(els.vintageStr.value, 10) / 100 * 0.4;
+      ctx.save();
+      ctx.fillStyle = 'rgba(' + vt.r + ',' + vt.g + ',' + vt.b + ',' + vo + ')';
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    } else if (renderMode === 'riso') {
+      drawRisoPattern(ctx, w, h);
+    } else if (renderMode === 'ascii') {
+      renderAsciiArt(ctx, w, h);
+    } else if (renderMode === 'glitch') {
+      drawChecker(ctx, w, h);
+      ctx.putImageData(cloneImageDataCopy(), 0, 0);
+      renderGlitchEffect(ctx, w, h);
+    } else if (renderMode === 'xray') {
+      drawChecker(ctx, w, h);
+      renderXrayNegative(ctx, w, h);
+    } else if (renderMode === 'embroidery') {
+      renderEmbroideryStitch(ctx, w, h);
+    } else if (renderMode === 'dreamcore') {
+      drawChecker(ctx, w, h);
+      renderDreamCore(ctx, w, h);
+    } else if (renderMode === 'worn') {
+      renderWornTexture(ctx, w, h);
+    } else if (renderMode === 'pixel') {
+      drawChecker(ctx, w, h);
+      renderPixelate(ctx, w, h);
+    } else if (renderMode === 'woodcut') {
+      renderWoodcut(ctx, w, h);
+    }
+
+    const og = parseInt(els.overlayGrain.value, 10) / 100;
+    if (renderMode !== 'grain' && og > 0) {
+      applyFilmGrain(ctx, w, h, og * 0.92);
+    }
+
+    updateExportButtons();
+  }
+
+  function renderPreview() {
+    renderToCanvas();
+  }
+
+  function escapeXml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function buildSVG() {
+    const w = imageW;
+    const h = imageH;
+    const color = els.color.value;
+    const parts = [];
+    parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`);
+
+    if (!inverted) {
+      parts.push(`<defs><pattern id="chk" patternUnits="userSpaceOnUse" width="16" height="16">`);
+      parts.push(checkerPatternSvgXml(els.halftoneBg.value));
+      parts.push(`</pattern></defs>`);
+      parts.push(`<rect width="100%" height="100%" fill="url(#chk)"/>`);
+      parts.push(`<g fill="${escapeXml(color)}">`);
+      for (const el of elements) {
+        if (el.type === 'circle') {
+          parts.push(`<circle cx="${el.x.toFixed(2)}" cy="${el.y.toFixed(2)}" r="${el.r.toFixed(2)}"/>`);
+        } else if (el.type === 'pixel') {
+          const side = el.s / Math.SQRT2;
+          parts.push(`<rect x="${(el.x - side / 2).toFixed(2)}" y="${(el.y - side / 2).toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" transform="rotate(45 ${el.x.toFixed(2)} ${el.y.toFixed(2)})"/>`);
+        } else if (el.type === 'line') {
+          parts.push(`<rect x="${(el.x - el.w / 2).toFixed(2)}" y="${(el.y - el.h / 2).toFixed(2)}" width="${el.w.toFixed(2)}" height="${el.h.toFixed(2)}"/>`);
+        } else if (el.type === 'noiseDot') {
+          parts.push(`<circle cx="${el.x.toFixed(2)}" cy="${el.y.toFixed(2)}" r="${el.r.toFixed(2)}"/>`);
+        }
+      }
+      parts.push(`</g>`);
+    } else {
+      parts.push(`<defs>`);
+      parts.push(`<pattern id="chk" patternUnits="userSpaceOnUse" width="16" height="16">`);
+      parts.push(checkerPatternSvgXml(els.halftoneBg.value));
+      parts.push(`</pattern>`);
+      parts.push(`<mask id="halftoneMask"><rect width="100%" height="100%" fill="white"/>`);
+      for (const el of elements) {
+        if (el.type === 'circle') {
+          parts.push(`<circle cx="${el.x.toFixed(2)}" cy="${el.y.toFixed(2)}" r="${el.r.toFixed(2)}" fill="black"/>`);
+        } else if (el.type === 'pixel') {
+          const side = el.s / Math.SQRT2;
+          parts.push(`<rect x="${(el.x - side / 2).toFixed(2)}" y="${(el.y - side / 2).toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" transform="rotate(45 ${el.x.toFixed(2)} ${el.y.toFixed(2)})" fill="black"/>`);
+        } else if (el.type === 'line') {
+          parts.push(`<rect x="${(el.x - el.w / 2).toFixed(2)}" y="${(el.y - el.h / 2).toFixed(2)}" width="${el.w.toFixed(2)}" height="${el.h.toFixed(2)}" fill="black"/>`);
+        } else if (el.type === 'noiseDot') {
+          parts.push(`<circle cx="${el.x.toFixed(2)}" cy="${el.y.toFixed(2)}" r="${el.r.toFixed(2)}" fill="black"/>`);
+        }
+      }
+      parts.push(`</mask></defs>`);
+      parts.push(`<rect width="100%" height="100%" fill="url(#chk)"/>`);
+      parts.push(`<rect width="100%" height="100%" fill="${escapeXml(color)}" mask="url(#halftoneMask)"/>`);
+    }
+
+    parts.push(`</svg>`);
+    return parts.join('\n');
+  }
+
+  function updateExportButtons() {
+    if (!imageData) {
+      els.btnExport.disabled = true;
+      els.btnExportPng.disabled = true;
+      return;
+    }
+    els.btnExportPng.disabled = false;
+    const overlay = parseInt(els.overlayGrain.value, 10);
+    const svgOk = renderMode === 'halftone' && overlay === 0;
+    els.btnExport.disabled = !svgOk;
+  }
+
+  function updateModeUI() {
+    const h = renderMode === 'halftone';
+    els.halftoneBlock.classList.toggle('hidden', !h);
+    els.grainPanel.classList.toggle('hidden', renderMode !== 'grain');
+    els.vintagePanel.classList.toggle('hidden', renderMode !== 'vintage');
+    els.risoPanel.classList.toggle('hidden', renderMode !== 'riso');
+    els.asciiPanel.classList.toggle('hidden', renderMode !== 'ascii');
+    els.glitchPanel.classList.toggle('hidden', renderMode !== 'glitch');
+    els.xrayPanel.classList.toggle('hidden', renderMode !== 'xray');
+    els.embroideryPanel.classList.toggle('hidden', renderMode !== 'embroidery');
+    els.dreamPanel.classList.toggle('hidden', renderMode !== 'dreamcore');
+    els.wornPanel.classList.toggle('hidden', renderMode !== 'worn');
+    els.pixelPanel.classList.toggle('hidden', renderMode !== 'pixel');
+    els.woodcutPanel.classList.toggle('hidden', renderMode !== 'woodcut');
+    els.postGrainWrap.classList.toggle('hidden', renderMode === 'grain');
+    els.modeBtns.forEach(function (b) {
+      b.classList.toggle('active', b.dataset.mode === renderMode);
+    });
+    updateExportButtons();
+  }
+
+  function processAndRender() {
+    if (!imageData) return;
+    if (renderMode === 'halftone') {
+      elements = buildElements();
+    } else if (renderMode === 'riso') {
+      risoLayers = buildRisoLayers();
+    }
+    renderToCanvas();
+  }
+
+  function scheduleProcess() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(function () {
+      debounceTimer = null;
+      processAndRender();
+    }, DEBOUNCE_MS);
+  }
+
+  function runProcessWithOverlay() {
+    if (!imageData) return;
+    els.processing.classList.add('active');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        try {
+          processAndRender();
+        } finally {
+          els.processing.classList.remove('active');
+        }
+      });
+    });
+  }
+
+  function loadFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        let nw = img.naturalWidth;
+        let nh = img.naturalHeight;
+        const longEdge = Math.max(nw, nh);
+        if (longEdge > MAX_LONG_EDGE) {
+          const scale = MAX_LONG_EDGE / longEdge;
+          nw = Math.round(nw * scale);
+          nh = Math.round(nh * scale);
+        }
+        const off = document.createElement('canvas');
+        off.width = nw;
+        off.height = nh;
+        const octx = off.getContext('2d');
+        octx.drawImage(img, 0, 0, nw, nh);
+        imageData = octx.getImageData(0, 0, nw, nh);
+        imageW = nw;
+        imageH = nh;
+
+        els.dropzone.classList.add('hidden');
+        els.previewWrap.classList.add('visible');
+        els.bottombar.classList.add('visible');
+        updateModeUI();
+        runProcessWithOverlay();
+      };
+      img.onerror = function () {
+        alert('无法加载图片');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function reset() {
+    imageData = null;
+    imageW = 0;
+    imageH = 0;
+    elements = [];
+    risoLayers = [];
+    inverted = false;
+    currentStyle = 'classic';
+    renderMode = 'halftone';
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+
+    els.dropzone.classList.remove('hidden');
+    els.previewWrap.classList.remove('visible');
+    els.bottombar.classList.remove('visible');
+    els.processing.classList.remove('active');
+    els.density.value = '8';
+    els.contrast.value = '100';
+    els.densityVal.textContent = '8';
+    els.contrastVal.textContent = '100';
+    els.color.value = '#000000';
+    els.halftoneBg.value = '#1e1e26';
+    els.grainMain.value = '45';
+    els.grainMainVal.textContent = '45';
+    els.grainTint.value = '#c4a882';
+    els.vintageStr.value = '65';
+    els.vintageStrVal.textContent = '65';
+    els.vintageWarm.value = '55';
+    els.vintageWarmVal.textContent = '55';
+    els.vintageVignette.value = '40';
+    els.vintageVignetteVal.textContent = '40';
+    els.vintageTint.value = '#c9a066';
+    els.risoDensity.value = '9';
+    els.risoDensityVal.textContent = '9';
+    els.risoMisalign.value = '55';
+    els.risoMisalignVal.textContent = '55';
+    els.risoPaper.value = '#f4f1ea';
+    els.risoInk1.value = '#00acc1';
+    els.risoInk2.value = '#e91e8c';
+    els.risoInk3.value = '#ffb703';
+    els.asciiCell.value = '5';
+    els.asciiCellVal.textContent = '5';
+    els.asciiBrightness.value = '50';
+    els.asciiBrightnessVal.textContent = '50';
+    els.asciiContrast.value = '92';
+    els.asciiContrastVal.textContent = '92';
+    els.asciiEdge.value = '48';
+    els.asciiEdgeVal.textContent = '48';
+    els.asciiDither.value = '82';
+    els.asciiDitherVal.textContent = '82';
+    els.asciiRangeLo.value = '0';
+    els.asciiRangeLoVal.textContent = '0';
+    els.asciiRangeHi.value = '100';
+    els.asciiRangeHiVal.textContent = '100';
+    els.asciiBg.value = '#1a1f28';
+    els.asciiFg.value = '#7dd3c0';
+    els.glitchInt.value = '55';
+    els.glitchIntVal.textContent = '55';
+    els.glitchAccent.value = '#ff2d6a';
+    els.glitchScan.value = '#000000';
+    els.xrayContrast.value = '72';
+    els.xrayContrastVal.textContent = '72';
+    els.xrayMid.value = '#6ec4d8';
+    els.xrayBright.value = '#d8f8ff';
+    els.embCell.value = '9';
+    els.embCellVal.textContent = '9';
+    els.embDetail.value = '2';
+    els.embDetailVal.textContent = '2';
+    els.embFabric.value = '#d8cbb8';
+    els.embHi.value = '#f5ebe0';
+    els.embLo.value = '#4a3528';
+    els.dreamHaze.value = '45';
+    els.dreamHazeVal.textContent = '45';
+    els.dreamPastel.value = '60';
+    els.dreamPastelVal.textContent = '60';
+    els.dreamGradA.value = '#f0c8f5';
+    els.dreamGradB.value = '#b8e6ff';
+    els.dreamVig.value = '#a8c0f0';
+    els.wornAging.value = '52';
+    els.wornAgingVal.textContent = '52';
+    els.wornGrime.value = '45';
+    els.wornGrimeVal.textContent = '45';
+    els.wornPaper.value = '#e6d9c5';
+    els.wornStain.value = '#5c3d2a';
+    els.wornEdge.value = '#2a1f18';
+    els.pixelBlock.value = '10';
+    els.pixelBlockVal.textContent = '10';
+    els.pixelGrid.value = '28';
+    els.pixelGridVal.textContent = '28';
+    els.pixelHi.value = '#f8f0e4';
+    els.pixelLo.value = '#1c1410';
+    els.pixelBorder.value = '#3d3530';
+    els.woodBlock.value = '5';
+    els.woodBlockVal.textContent = '5';
+    els.woodThresh.value = '38';
+    els.woodThreshVal.textContent = '38';
+    els.woodEdge.value = '55';
+    els.woodEdgeVal.textContent = '55';
+    els.woodPaper.value = '#f2ebe3';
+    els.woodInk.value = '#140a08';
+    els.woodMid.value = '#4a3228';
+    els.overlayGrain.value = '0';
+    els.overlayGrainVal.textContent = '0';
+    els.btnInvert.classList.remove('active');
+    els.btnInvert.setAttribute('aria-pressed', 'false');
+
+    els.styleBtns.forEach(function (b) {
+      b.classList.toggle('active', b.dataset.style === 'classic');
+    });
+
+    els.btnExport.disabled = true;
+    els.btnExportPng.disabled = true;
+    updateModeUI();
+    els.canvas.width = 0;
+    els.canvas.height = 0;
+  }
+
+  /* Events */
+  els.dropzone.addEventListener('click', function () {
+    els.fileInput.click();
+  });
+
+  els.dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.fileInput.click();
+    }
+  });
+
+  els.fileInput.addEventListener('change', function () {
+    const f = els.fileInput.files && els.fileInput.files[0];
+    if (f) loadFile(f);
+    els.fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    els.dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ev === 'dragover') e.dataTransfer.dropEffect = 'copy';
+      els.dropzone.classList.add('drag-over');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(function (ev) {
+    els.dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ev === 'drop') {
+        const f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) loadFile(f);
+      }
+      els.dropzone.classList.remove('drag-over');
+    });
+  });
+
+  function hasFilePayload(dt) {
+    if (!dt || !dt.types) return false;
+    const t = dt.types;
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === 'Files') return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('dragenter', function (e) {
+    e.preventDefault();
+    if (!hasFilePayload(e.dataTransfer)) return;
+    const rel = e.relatedTarget;
+    if (rel == null || !document.documentElement.contains(rel)) {
+      els.dragOverlay.classList.add('active');
+    }
+  }, true);
+
+  document.addEventListener('dragleave', function (e) {
+    e.preventDefault();
+    if (!hasFilePayload(e.dataTransfer)) return;
+    const rel = e.relatedTarget;
+    if (rel == null || !document.documentElement.contains(rel)) {
+      els.dragOverlay.classList.remove('active');
+    }
+  }, true);
+
+  window.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+
+  window.addEventListener('drop', function (e) {
+    e.preventDefault();
+    els.dragOverlay.classList.remove('active');
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) loadFile(f);
+  });
+
+  els.btnReset.addEventListener('click', reset);
+
+  els.styleBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      currentStyle = btn.dataset.style;
+      els.styleBtns.forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      if (imageData) runProcessWithOverlay();
+    });
+  });
+
+  function onDensityContrastInput() {
+    els.densityVal.textContent = els.density.value;
+    els.contrastVal.textContent = els.contrast.value;
+    if (!imageData || renderMode !== 'halftone') return;
+    scheduleProcess();
+  }
+
+  els.density.addEventListener('input', onDensityContrastInput);
+  els.contrast.addEventListener('input', onDensityContrastInput);
+
+  els.color.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'halftone') return;
+    renderToCanvas();
+  });
+
+  els.halftoneBg.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'halftone') return;
+    renderToCanvas();
+  });
+
+  els.modeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      renderMode = btn.dataset.mode;
+      updateModeUI();
+      if (imageData) runProcessWithOverlay();
+    });
+  });
+
+  function bindEffectSlider(inputEl, valEl) {
+    inputEl.addEventListener('input', function () {
+      valEl.textContent = inputEl.value;
+      if (!imageData) return;
+      scheduleProcess();
+    });
+  }
+
+  bindEffectSlider(els.grainMain, els.grainMainVal);
+  bindEffectSlider(els.vintageStr, els.vintageStrVal);
+  bindEffectSlider(els.vintageWarm, els.vintageWarmVal);
+  bindEffectSlider(els.vintageVignette, els.vintageVignetteVal);
+  bindEffectSlider(els.risoDensity, els.risoDensityVal);
+  bindEffectSlider(els.risoMisalign, els.risoMisalignVal);
+  bindEffectSlider(els.asciiCell, els.asciiCellVal);
+  bindEffectSlider(els.asciiBrightness, els.asciiBrightnessVal);
+  bindEffectSlider(els.asciiContrast, els.asciiContrastVal);
+  bindEffectSlider(els.asciiEdge, els.asciiEdgeVal);
+  bindEffectSlider(els.asciiDither, els.asciiDitherVal);
+  bindEffectSlider(els.asciiRangeLo, els.asciiRangeLoVal);
+  bindEffectSlider(els.asciiRangeHi, els.asciiRangeHiVal);
+
+  function onAsciiColorInput() {
+    if (!imageData || renderMode !== 'ascii') return;
+    renderToCanvas();
+  }
+  els.asciiBg.addEventListener('input', onAsciiColorInput);
+  els.asciiFg.addEventListener('input', onAsciiColorInput);
+
+  els.grainTint.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'grain') return;
+    renderToCanvas();
+  });
+  els.vintageTint.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'vintage') return;
+    renderToCanvas();
+  });
+  [els.risoPaper, els.risoInk1, els.risoInk2, els.risoInk3].forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (!imageData || renderMode !== 'riso') return;
+      scheduleProcess();
+    });
+  });
+  els.glitchAccent.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'glitch') return;
+    renderToCanvas();
+  });
+  els.glitchScan.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'glitch') return;
+    renderToCanvas();
+  });
+  els.xrayMid.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'xray') return;
+    renderToCanvas();
+  });
+  els.xrayBright.addEventListener('input', function () {
+    if (!imageData || renderMode !== 'xray') return;
+    renderToCanvas();
+  });
+  [els.embFabric, els.embHi, els.embLo].forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (!imageData || renderMode !== 'embroidery') return;
+      renderToCanvas();
+    });
+  });
+  [els.dreamGradA, els.dreamGradB, els.dreamVig].forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (!imageData || renderMode !== 'dreamcore') return;
+      renderToCanvas();
+    });
+  });
+  [els.wornPaper, els.wornStain, els.wornEdge].forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (!imageData || renderMode !== 'worn') return;
+      renderToCanvas();
+    });
+  });
+  [els.pixelHi, els.pixelLo, els.pixelBorder].forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (!imageData || renderMode !== 'pixel') return;
+      renderToCanvas();
+    });
+  });
+  [els.woodPaper, els.woodInk, els.woodMid].forEach(function (el) {
+    el.addEventListener('input', function () {
+      if (!imageData || renderMode !== 'woodcut') return;
+      renderToCanvas();
+    });
+  });
+
+  bindEffectSlider(els.glitchInt, els.glitchIntVal);
+  bindEffectSlider(els.xrayContrast, els.xrayContrastVal);
+  bindEffectSlider(els.embCell, els.embCellVal);
+  els.embDetail.addEventListener('input', function () {
+    els.embDetailVal.textContent = els.embDetail.value;
+    if (!imageData || renderMode !== 'embroidery') return;
+    scheduleProcess();
+  });
+  bindEffectSlider(els.dreamHaze, els.dreamHazeVal);
+  bindEffectSlider(els.dreamPastel, els.dreamPastelVal);
+  bindEffectSlider(els.wornAging, els.wornAgingVal);
+  bindEffectSlider(els.wornGrime, els.wornGrimeVal);
+  bindEffectSlider(els.pixelBlock, els.pixelBlockVal);
+  bindEffectSlider(els.pixelGrid, els.pixelGridVal);
+  bindEffectSlider(els.woodBlock, els.woodBlockVal);
+  bindEffectSlider(els.woodThresh, els.woodThreshVal);
+  bindEffectSlider(els.woodEdge, els.woodEdgeVal);
+
+  els.overlayGrain.addEventListener('input', function () {
+    els.overlayGrainVal.textContent = els.overlayGrain.value;
+    if (!imageData) return;
+    scheduleProcess();
+  });
+
+  els.btnInvert.addEventListener('click', function () {
+    inverted = !inverted;
+    els.btnInvert.classList.toggle('active', inverted);
+    els.btnInvert.setAttribute('aria-pressed', inverted ? 'true' : 'false');
+    if (imageData) runProcessWithOverlay();
+  });
+
+  els.btnExport.addEventListener('click', function () {
+    if (!imageData || els.btnExport.disabled) return;
+    const svg = buildSVG();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'halftone-' + currentStyle + '-' + Date.now() + '.svg';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  els.btnExportPng.addEventListener('click', function () {
+    if (!imageData || els.btnExportPng.disabled) return;
+    els.canvas.toBlob(function (blob) {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'studio-' + renderMode + '-' + Date.now() + '.png';
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  });
+
+  updateModeUI();
+})();
+  </script>
+</body>
+</html>
